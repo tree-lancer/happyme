@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>HappyMe Browser Micro-VM Cockpit</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: #131b2e;
+      --border: #1e293b;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #f43f5e;
+      --purple: #a855f7;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 12px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+    .title {
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--red);
+      display: inline-block;
+    }
+    .status-dot.online {
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .card-header {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .cmd-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    textarea {
+      width: 100%;
+      min-height: 58px;
+      background: #070a12;
+      color: var(--text);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-family: inherit;
+      resize: vertical;
+      outline: none;
+    }
+    textarea:focus {
+      border-color: var(--accent);
+    }
+    .btn-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    button {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    button:hover {
+      border-color: var(--accent);
+    }
+    button.primary {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #fff;
+      flex: 1;
+    }
+    button.primary:hover {
+      background: #0369a1;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 6px;
+    }
+    .chip {
+      background: #0f172a;
+      color: #cbd5e1;
+      border: 1px solid #1e293b;
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .chip:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    pre {
+      margin: 0;
+      padding: 8px;
+      background: #070a12;
+      border-radius: 6px;
+      border: 1px solid #1e293b;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .slot-list {
+      max-height: 240px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      background: #070a12;
+      border-radius: 6px;
+      padding: 6px;
+      border: 1px solid #1e293b;
+    }
+    .slot-item {
+      padding: 2px 4px;
+      border-bottom: 1px solid rgba(30, 41, 59, 0.5);
+      color: #cbd5e1;
+    }
+    .slot-item .sid { color: var(--accent); font-weight: 700; }
+    .slot-item .srole { color: var(--purple); }
+    .slot-item .snew { color: var(--green); font-weight: 700; }
+    .badge-pill {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      background: #1e293b;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">
+      <span>⚡ HappyMe Micro-VM</span>
+      <span class="badge-pill">Qwen3-0.6B + GRPO</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;">
+      <span id="daemon-dot" class="status-dot"></span>
+      <span id="daemon-label" style="color:var(--muted);font-size:11px;">Checking...</span>
+    </div>
+  </div>
+
+  <!-- Natural Language Command Input -->
+  <div class="card">
+    <div class="card-header">
+      <span>🎯 Natural Language Goal (⌥K in page)</span>
+      <span id="latency-badge" class="badge-pill">IDLE</span>
+    </div>
+    <div class="cmd-box">
+      <textarea id="goal-input" placeholder="在当前标签页输入指令，如：&#10;• 搜索「影视飓风」&#10;• 点击顶部导航的 new，查看最新提交&#10;• 在搜索框输入「xerj」并提交搜索"></textarea>
+      <div class="btn-row">
+        <button id="run-btn" class="primary">⚡ 编译并在当前页执行 (Enter)</button>
+        <button id="observe-btn" title="提取当前标签页的 AXTree 槽位">👁️ 感知槽位</button>
+        <button id="hud-btn" title="在网页内显示/隐藏 #slot 角标">#Slots 角标</button>
+      </div>
+    </div>
+
+    <div style="margin-top:8px;color:var(--muted);font-size:11px;">🌐 一键打开真实站点并体验：</div>
+    <div class="chips" id="site-Presets">
+      <span class="chip" data-url="https://www.bilibili.com" data-goal="搜索「影视飓风」">B站: 搜影视飓风</span>
+      <span class="chip" data-url="https://news.ycombinator.com" data-goal="点击顶部导航的 new，查看最新提交">HN: 点顶部 new</span>
+      <span class="chip" data-url="https://www.ruanyifeng.com/blog/" data-goal="点击最新的一篇文章，进入正文页">阮一峰: 最新文章</span>
+      <span class="chip" data-url="https://stripe.com" data-goal="打开定价页面">Stripe: 定价页</span>
+      <span class="chip" data-url="https://www.apple.com" data-goal="打开 iPhone 产品页">Apple: iPhone页</span>
+      <span class="chip" data-url="https://www.apple.com" data-goal="点击右上角的搜索按钮，把搜索框展开">Apple: 展开搜索</span>
+      <span class="chip" data-url="https://github.com" data-goal="在搜索框输入「xerj」并提交搜索">GitHub: 搜 xerj</span>
+    </div>
+  </div>
+
+  <!-- Compiled Micro-Assembly & Execution Ledger -->
+  <div class="card">
+    <div class="card-header">
+      <span>⚡ Compiled Micro-Assembly & VM Ledger</span>
+      <span id="vm-status-badge" class="badge-pill">READY</span>
+    </div>
+    <pre id="trace-output" style="color:#e2e8f0;">等待指令输入...（可在任意网页按 Option+K 呼出悬浮命令栏）</pre>
+  </div>
+
+  <!-- Live Page Slots ([4. CURRENT_VIEW]) -->
+  <div class="card">
+    <div class="card-header">
+      <span>📸 Current Page AXTree Slots</span>
+      <span id="slot-count-badge" class="badge-pill">0 slots</span>
+    </div>
+    <div id="slot-list" class="slot-list">
+      <div style="color:var(--muted);padding:4px;">点击「👁️ 感知槽位」或执行指令以查看当前页面槽位...</div>
+    </div>
+  </div>
+
+  <script src="sidepanel.js"></script>
+</body>
+</html>

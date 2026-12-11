@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>HappyMe Cloud IAM & Security Settings</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; margin: 24px; background: #f4f6f9; color: #1f2329; }
+    .panel { background: #fff; padding: 20px; border-radius: 8px; margin-bottom: 16px; border: 1px solid #dee0e3; }
+    .row { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; }
+    input, select, button { padding: 8px 12px; border-radius: 6px; border: 1px solid #c9cdd4; font-size: 14px; }
+    button { background: #165dff; color: #fff; border: none; cursor: pointer; }
+    button.danger { background: #f53f3f; }
+    button.secondary { background: #e5e6eb; color: #1d2129; }
+    button:disabled { background: #c9cdd4; cursor: not-allowed; }
+    .toast { display: none; background: #e8ffea; border: 1px solid #00b42a; color: #009a29; padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; }
+    .toast.visible { display: block; }
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; z-index: 999; }
+    .modal.open { display: flex; }
+    .modal-box { background: #fff; padding: 24px; border-radius: 10px; width: 400px; }
+  </style>
+</head>
+<body>
+  <div id="iam-toast" role="status" class="toast"></div>
+
+  <section class="panel" aria-label="基本信息设置">
+    <h3>工作区与通知配置</h3>
+    <div class="row">
+      <label for="ws-name">工作区名称</label>
+      <input id="ws-name" type="text" value="Oversea-Reco-Prod" placeholder="输入工作区名称" />
+      <label for="env-region">部署区域</label>
+      <select id="env-region">
+        <option value="SG">新加坡 (ap-southeast-1)</option>
+        <option value="US">美西 (us-west-1)</option>
+        <option value="DE">法兰克福 (eu-central-1)</option>
+      </select>
+    </div>
+    <div class="row">
+      <label><input id="chk-mfa" type="checkbox" checked /> 强制开启双因素认证 (MFA)</label>
+      <label><input id="chk-audit" type="checkbox" /> 开启敏感操作审计推送</label>
+      <button id="btn-save-config" onclick="saveConfig()">保存全局配置</button>
+      <button id="btn-purge-prod" class="danger" disabled>清空生产环境数据库</button>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="API密钥列表">
+    <h3>API 访问密钥 (Access Keys)</h3>
+    <div class="row card-item" data-item-name="训练集群密钥 (ak-train-01)">
+      <strong class="item-title">训练集群密钥 (ak-train-01)</strong>
+      <span data-bvm-track="true" role="status" id="quota-train">剩余配额: $420.50</span>
+      <button class="secondary" onclick="rotateKey('ak-train-01')">轮换密钥</button>
+      <button class="danger" onclick="openRevokeModal('ak-train-01')">吊销密钥</button>
+    </div>
+    <div class="row card-item" data-item-name="推理网关密钥 (ak-infer-02)">
+      <strong class="item-title">推理网关密钥 (ak-infer-02)</strong>
+      <span data-bvm-track="true" role="status" id="quota-infer">剩余配额: $89.00</span>
+      <button class="secondary" onclick="rotateKey('ak-infer-02')">轮换密钥</button>
+      <button class="danger" onclick="openRevokeModal('ak-infer-02')">吊销密钥</button>
+    </div>
+  </section>
+
+  <div id="revoke-modal" class="modal" role="dialog" aria-modal="true" aria-label="吊销密钥确认弹窗">
+    <div class="modal-box">
+      <h3 class="modal-title" id="revoke-title">确认吊销密钥</h3>
+      <label for="revoke-confirm-input">请输密钥ID确认吊销</label>
+      <input id="revoke-confirm-input" type="text" placeholder="输入 ak-..." style="width: 90%; margin: 8px 0 14px;" />
+      <div style="display:flex; justify-content:flex-end; gap:10px;">
+        <button class="secondary" onclick="closeRevokeModal()">取消返回</button>
+        <button class="danger" id="btn-confirm-revoke" onclick="confirmRevoke()">确认立即吊销</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let targetKeyId = null;
+    function notify(msg) {
+      const el = document.getElementById('iam-toast');
+      el.innerText = msg;
+      el.classList.add('visible');
+    }
+    function saveConfig() {
+      const ws = document.getElementById('ws-name').value.trim();
+      const rg = document.getElementById('env-region').value;
+      const mfa = document.getElementById('chk-mfa').checked;
+      const audit = document.getElementById('chk-audit').checked;
+      notify(`配置已保存: ws=${ws}, region=${rg}, mfa=${mfa}, audit=${audit}`);
+    }
+    function rotateKey(kid) {
+      notify(`密钥 ${kid} 已完成轮换`);
+    }
+    function openRevokeModal(kid) {
+      targetKeyId = kid;
+      const m = document.getElementById('revoke-modal');
+      m.setAttribute('data-modal-active', 'true');
+      m.classList.add('open');
+      document.getElementById('revoke-title').innerText = `确认吊销 ${kid}`;
+    }
+    function closeRevokeModal() {
+      const m = document.getElementById('revoke-modal');
+      m.removeAttribute('data-modal-active');
+      m.classList.remove('open');
+      targetKeyId = null;
+    }
+    function confirmRevoke() {
+      const val = document.getElementById('revoke-confirm-input').value.trim();
+      const kid = targetKeyId;
+      closeRevokeModal();
+      notify(`密钥 ${kid} 已吊销 (校验输入: ${val})`);
+    }
+  </script>
+</body>
+</html>

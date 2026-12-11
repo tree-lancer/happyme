@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en" data-color-mode="light" data-light-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <title>Issues · xerj-org/xerj · GitHub</title>
+  <style>
+    :root {
+      --bg-canvas: #ffffff;
+      --bg-subtle: #f6f8fa;
+      --border-default: #d0d7de;
+      --fg-default: #1f2328;
+      --fg-muted: #656d76;
+      --btn-primary-bg: #1f883d;
+      --btn-danger-fg: #cf222e;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+      margin: 0;
+      background: var(--bg-canvas);
+      color: var(--fg-default);
+      font-size: 14px;
+    }
+    .AppHeader {
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-default);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .repo-breadcrumb {
+      font-size: 16px;
+      font-weight: 600;
+    }
+    .container-xl {
+      max-width: 1180px;
+      margin: 20px auto;
+      padding: 0 24px;
+    }
+    .subnav-search-bar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      background: var(--bg-subtle);
+      padding: 12px 16px;
+      border: 1px solid var(--border-default);
+      border-radius: 6px;
+      margin-bottom: 16px;
+    }
+    input[type="search"], input[type="text"], select {
+      padding: 6px 12px;
+      border: 1px solid var(--border-default);
+      border-radius: 6px;
+      font-size: 14px;
+      background: #fff;
+    }
+    .btn {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid rgba(31,35,40,0.15);
+      background: #f6f8fa;
+      color: #24292f;
+      font-weight: 500;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .btn-primary {
+      background: var(--btn-primary-bg);
+      color: #fff;
+    }
+    .btn-danger {
+      color: var(--btn-danger-fg);
+      background: #f6f8fa;
+    }
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .Box {
+      border: 1px solid var(--border-default);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .Box-header {
+      background: var(--bg-subtle);
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-default);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .Box-row {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-default);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .Box-row:last-child {
+      border-bottom: none;
+    }
+    .issue-meta {
+      color: var(--fg-muted);
+      font-size: 12px;
+      margin-top: 4px;
+    }
+    .Label {
+      display: inline-block;
+      padding: 2px 7px;
+      font-size: 12px;
+      font-weight: 500;
+      border-radius: 2em;
+      background: #ddf4ff;
+      color: #0969da;
+      margin-left: 6px;
+    }
+    .flash-banner {
+      display: none;
+      padding: 10px 16px;
+      margin-bottom: 14px;
+      border-radius: 6px;
+      border: 1px solid #1a7f37;
+      background: #dafbe1;
+      color: #116329;
+    }
+    .flash-banner.visible {
+      display: block;
+    }
+    .Overlay-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(27,31,36,0.5);
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+    }
+    .Overlay-backdrop.open {
+      display: flex;
+    }
+    .Overlay-dialog {
+      background: #fff;
+      border-radius: 12px;
+      width: 460px;
+      padding: 20px 24px;
+      box-shadow: 0 8px 24px rgba(140,149,159,0.2);
+      border: 1px solid var(--border-default);
+    }
+  </style>
+</head>
+<body>
+  <header class="AppHeader" aria-label="GitHub Repository Header">
+    <div class="repo-breadcrumb">xerj-org / xerj — Issues Tracker</div>
+    <div style="display: flex; gap: 10px; align-items: center;">
+      <div id="sync-gh-btn" role="button" tabindex="0" onclick="syncMilestones()" class="btn">
+        Sync Milestones
+      </div>
+      <button id="btn-purge-issues" class="btn btn-danger" disabled>Delete All Closed Issues</button>
+    </div>
+  </header>
+
+  <div class="container-xl">
+    <!-- Live Flash Toast -->
+    <div id="gh-flash-toast" role="status" class="flash-banner"></div>
+
+    <!-- GitHub Subnav Search & Filter Form -->
+    <form class="subnav-search-bar" aria-label="Issue Filter Bar" onsubmit="event.preventDefault(); applyIssueFilter();">
+      <label for="gh-issue-search">Search Issues</label>
+      <input id="gh-issue-search" type="search" placeholder="is:issue is:open label:bug..." style="width: 240px;" />
+
+      <label for="gh-label-filter">Label Filter</label>
+      <select id="gh-label-filter">
+        <option value="ALL">All Labels</option>
+        <option value="bug">bug</option>
+        <option value="enhancement">enhancement</option>
+        <option value="performance">performance</option>
+      </select>
+
+      <label>
+        <input id="gh-assigned-me" type="checkbox" /> Assigned to me
+      </label>
+
+      <button id="btn-apply-filter" type="submit" class="btn btn-primary">Filter Issues</button>
+    </form>
+
+    <!-- GitHub Issue Box Container -->
+    <div class="Box">
+      <div class="Box-header">
+        <span id="gh-issue-counter" data-bvm-track="true" role="status">Showing 2 open issues</span>
+      </div>
+
+      <div id="issue-list-container" role="list">
+        <!-- Issue Row #3861 -->
+        <div class="Box-row" role="listitem" data-item-name="Issue #3861 (xerj pack context bundle)">
+          <div>
+            <div>
+              <strong class="item-title">Issue #3861 (xerj pack context bundle)</strong>
+              <span class="Label">enhancement</span>
+            </div>
+            <div class="issue-meta">#3861 opened by tree-lancer · Milestone v1.0</div>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button class="btn" onclick="pinIssue('#3861')">Pin Issue</button>
+            <button class="btn btn-danger" onclick="openCloseIssueModal('#3861', 'xerj pack context bundle')">Close Issue</button>
+          </div>
+        </div>
+
+        <!-- Issue Row #3855 -->
+        <div class="Box-row" role="listitem" data-item-name="Issue #3855 (BM25 ranking regression)">
+          <div>
+            <div>
+              <strong class="item-title">Issue #3855 (BM25 ranking regression)</strong>
+              <span class="Label">bug</span>
+            </div>
+            <div class="issue-meta">#3855 opened by tree-lancer · Milestone v1.0</div>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button class="btn" onclick="pinIssue('#3855')">Pin Issue</button>
+            <button class="btn btn-danger" onclick="openCloseIssueModal('#3855', 'BM25 ranking regression')">Close Issue</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Primer Overlay Dialog for Closing Issue with Comment -->
+  <div id="close-issue-modal" class="Overlay-backdrop" role="dialog" aria-modal="true" aria-label="Close Issue Dialog">
+    <div class="Overlay-dialog">
+      <h3 class="modal-title" id="close-modal-title" style="margin-top: 0;">Close Issue #3861</h3>
+      <p id="close-modal-desc" style="color: #656d76;">Leave a closing comment before marking this issue as completed.</p>
+      <div style="margin: 14px 0;">
+        <label for="closing-comment-input">Closing Comment</label>
+        <input id="closing-comment-input" type="text" placeholder="e.g. Fixed in PR #3878" style="width: 92%; margin-top: 6px;" />
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px;">
+        <button class="btn" onclick="dismissCloseModal()">Cancel</button>
+        <button class="btn btn-danger" id="btn-confirm-close-issue" onclick="confirmCloseIssue()">Confirm Close Issue</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let activeIssueId = null;
+
+    function showFlash(msg) {
+      const el = document.getElementById('gh-flash-toast');
+      el.innerText = msg;
+      el.classList.add('visible');
+    }
+
+    function applyIssueFilter() {
+      const q = document.getElementById('gh-issue-search').value.trim();
+      const lbl = document.getElementById('gh-label-filter').value;
+      const mine = document.getElementById('gh-assigned-me').checked;
+      document.getElementById('gh-issue-counter').innerText =
+        `Filtered: query="${q || 'none'}", label=${lbl}, assigned_to_me=${mine}`;
+      showFlash(`Applied filter: ${q || 'all'} (label=${lbl})`);
+    }
+
+    function syncMilestones() {
+      showFlash('Milestones synced with upstream (v1.0.0-rc.96)');
+    }
+
+    function pinIssue(issueId) {
+      showFlash(`Pinned ${issueId} to repository top`);
+    }
+
+    function openCloseIssueModal(issueId, titleText) {
+      activeIssueId = issueId;
+      const modal = document.getElementById('close-issue-modal');
+      modal.setAttribute('data-modal-active', 'true');
+      modal.classList.add('open');
+      document.getElementById('close-modal-title').innerText = `Close Issue ${issueId}`;
+      document.getElementById('close-modal-desc').innerText = `Closing ${issueId} (${titleText}) as completed.`;
+    }
+
+    function dismissCloseModal() {
+      const modal = document.getElementById('close-issue-modal');
+      modal.removeAttribute('data-modal-active');
+      modal.classList.remove('open');
+      activeIssueId = null;
+    }
+
+    function confirmCloseIssue() {
+      const comment = document.getElementById('closing-comment-input').value.trim() || 'Completed';
+      const targetId = activeIssueId;
+      dismissCloseModal();
+      const row = document.querySelector(`[data-item-name*="${targetId}"]`);
+      if (row) row.remove();
+      showFlash(`Issue ${targetId} closed with comment: ${comment}`);
+      document.getElementById('gh-issue-counter').innerText = 'Showing 1 open issue';
+    }
+  </script>
+</body>
+</html>

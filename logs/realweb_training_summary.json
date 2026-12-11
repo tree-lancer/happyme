@@ -1,0 +1,21 @@
+{
+  "realweb_sft_samples": 56,
+  "mixed_sft_samples": 43,
+  "mixed_grpo_groups": 47,
+  "sft_stats": {},
+  "grpo_stats": {
+    "stage": "GRPO",
+    "groups": 18,
+    "epochs": 1,
+    "epoch_metrics": [
+      {
+        "epoch": 1,
+        "grpo_loss": -0.0191,
+        "mean_kl": 0.0149,
+        "logprob_margin_gold_vs_trap": 2.5148
+      }
+    ],
+    "training_time_sec": 338.09,
+    "adapter_dir": "./checkpoints/qwen3-0.6b-grpo-lora"
+  }
+}

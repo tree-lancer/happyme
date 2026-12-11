@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PRODUCT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+EXT_DIR="${PRODUCT_DIR}/chrome-extension"
+PORT="${HAPPYME_PORT:-17380}"
+START_URL="${1:-http://127.0.0.1:${PORT}/}"
+
+# 1. Ensure local Qwen3-0.6B compiler daemon is running
+"${PRODUCT_DIR}/bin/happyme-daemon" start
+
+# 2. Open directly in the user's own default Google Chrome browser!
+echo "🌐 Opening HappyMe Launchpad in your own Google Chrome browser -> ${START_URL}"
+echo "   • Built-in targets have HappyMe VM pre-injected (press Option+K or click bottom-right ⚡ HappyMe VM pill)."
+echo "   • To enable across all public websites (bilibili, github, hn, apple, stripe), load unpacked extension from:"
+echo "     ${EXT_DIR}"
+open -a "Google Chrome" "${START_URL}"
+

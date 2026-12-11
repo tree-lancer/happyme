@@ -1,0 +1,122 @@
+{
+  "stats": {
+    "total_tasks": 3,
+    "passed": 3,
+    "pass_rate": 1.0,
+    "mean_elapsed_s": 3.57,
+    "per_site": {
+      "video/bilibili": {
+        "total": 1,
+        "passed": 1
+      },
+      "blog/ruanyifeng": {
+        "total": 1,
+        "passed": 1
+      },
+      "dev/github": {
+        "total": 1,
+        "passed": 1
+      }
+    }
+  },
+  "results": [
+    {
+      "task_id": "bilibili_search",
+      "site": "video/bilibili",
+      "start_url": "https://www.bilibili.com/",
+      "goal": "搜索「影视飓风」",
+      "passed": true,
+      "reason": "url matches 'search\\\\.bilibili\\\\.com' (https://search.bilibili.com/all?keyword=%E5%BD%B1%E8%A7%86%E9%A3%93%E9%A3%8E&from_source=web_search&spm_id_from=333.1007&search_source=5) | halted",
+      "final_url": "https://search.bilibili.com/all?keyword=%E5%BD%B1%E8%A7%86%E9%A3%93%E9%A3%8E&from_source=web_search&spm_id_from=333.1007&search_source=5",
+      "frames": [
+        {
+          "frame": 1,
+          "program": "OP_ASSERT_EXISTS #8 \"搜索框\"\nOP_CLEAR_AND_TYPE #8 \"影视飓风\"\nOP_HALT_DONE \"已完成搜索\"",
+          "repair": "OP_PRESS_KEY \"Enter\"\nOP_HALT_DONE \"已完成搜索\"",
+          "status": "HALTED_DONE",
+          "trap": null,
+          "ledger": [
+            "[03@F2] OP_PRESS_KEY -> keyboard (key=\"Enter\") => OK (pressed -> switched to new tab https://search.bilibili.com/all?keyword=%E5%BD%B1%E8%A7%86%E9%A3%93%E9%A3%8E&from_source=web_search&spm_id_from=333.1007&search_source=5)",
+            "[04@F2] OP_HALT_DONE (summary=\"已完成搜索\") => HALTED_DONE"
+          ],
+          "url": "https://search.bilibili.com/all?keyword=%E5%BD%B1%E8%A7%86%E9%A3%93%E9%A3%8E&from_source=web_search&spm_id_from=333.1007&search_source=5",
+          "latency_ms": 1087.9,
+          "new_tokens": 28,
+          "truncated": false
+        }
+      ],
+      "elapsed_s": 2.7
+    },
+    {
+      "task_id": "ruanyifeng_open_post",
+      "site": "blog/ruanyifeng",
+      "start_url": "https://www.ruanyifeng.com/blog/index.html",
+      "goal": "点击最新的一篇文章，进入正文页",
+      "passed": true,
+      "reason": "url matches '/blog/\\\\d{4}/\\\\d{2}/' (https://www.ruanyifeng.com/blog/2026/10/weekly-issue-416.html) | halted",
+      "final_url": "https://www.ruanyifeng.com/blog/2026/10/weekly-issue-416.html",
+      "frames": [
+        {
+          "frame": 1,
+          "program": "OP_ASSERT_EXISTS #13 \"科技爱好者周刊（第 416 期）：编程已经面目全非\"\nOP_CLICK #13\nOP_HALT_DONE \"已打开文章\"",
+          "repair": null,
+          "status": "HALTED_DONE",
+          "trap": null,
+          "ledger": [
+            "[01@F1] OP_ASSERT_EXISTS -> [link \"科技爱好者周刊（第 416 期）：编程已经面目全非\"] (expect=\"科技爱好者周刊（第 416 期）：编程已经面目全非\") => OK",
+            "[02@F1] OP_CLICK -> [link \"科技爱好者周刊（第 416 期）：编程已经面目全非\"] => OK (clicked)",
+            "[03@F1] OP_HALT_DONE (summary=\"已打开文章\") => HALTED_DONE"
+          ],
+          "url": "https://www.ruanyifeng.com/blog/2026/10/weekly-issue-416.html",
+          "latency_ms": 981.5,
+          "new_tokens": 41,
+          "truncated": false
+        }
+      ],
+      "elapsed_s": 2.4
+    },
+    {
+      "task_id": "github_search",
+      "site": "dev/github",
+      "start_url": "https://github.com/",
+      "goal": "在搜索框输入「xerj」并提交搜索",
+      "passed": true,
+      "reason": "url contains 'q=' (https://github.com/search?q=xerj&type=repositories) | halted",
+      "final_url": "https://github.com/search?q=xerj&type=repositories",
+      "frames": [
+        {
+          "frame": 1,
+          "program": "OP_ASSERT_EXISTS #7 \"Search or jump to, type / to search\"\nOP_CLICK #7\nOP_HALT_DONE \"已搜索 xerj\"",
+          "repair": null,
+          "status": "HALTED_DONE",
+          "trap": null,
+          "ledger": [
+            "[01@F1] OP_ASSERT_EXISTS -> [button \"Search or jump to, type / to search\" in:header] (expect=\"Search or jump to, type / to search\") => OK",
+            "[02@F1] OP_CLICK -> [button \"Search or jump to, type / to search\" in:header] => OK (clicked)",
+            "[03@F1] OP_HALT_DONE (summary=\"已搜索 xerj\") => HALTED_DONE"
+          ],
+          "url": "https://github.com/",
+          "latency_ms": 1395.9,
+          "new_tokens": 32,
+          "truncated": false
+        },
+        {
+          "frame": 2,
+          "program": "OP_ASSERT_EXISTS #112 \"Search or jump to\"\nOP_CLEAR_AND_TYPE #112 \"xerj\"\nOP_HALT_DONE \"已搜索 xerj\"",
+          "repair": "OP_PRESS_KEY \"Enter\"\nOP_HALT_DONE \"已搜索 xerj\"",
+          "status": "HALTED_DONE",
+          "trap": null,
+          "ledger": [
+            "[06@F3] OP_PRESS_KEY -> keyboard (key=\"Enter\") => OK",
+            "[07@F3] OP_HALT_DONE (summary=\"已搜索 xerj\") => HALTED_DONE"
+          ],
+          "url": "https://github.com/search?q=xerj&type=repositories",
+          "latency_ms": 1598.1,
+          "new_tokens": 37,
+          "truncated": false
+        }
+      ],
+      "elapsed_s": 5.6
+    }
+  ]
+}

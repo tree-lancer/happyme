@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>HappyMe Enterprise Order Console</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; margin: 24px; background: #f7f8fa; color: #1f2329; }
+    header { display: flex; align-items: center; justify-content: space-between; background: #fff; padding: 14px 20px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 16px; }
+    .search-bar { display: flex; gap: 10px; align-items: center; }
+    input, select, button { padding: 8px 12px; border-radius: 6px; border: 1px solid #d0d3d6; font-size: 14px; }
+    button { cursor: pointer; background: #3370ff; color: white; border: none; }
+    button.danger { background: #f54a45; }
+    button.secondary { background: #e8eaed; color: #1f2329; }
+    button:disabled { background: #bbbfc4; cursor: not-allowed; }
+    .order-list { display: flex; flex-direction: column; gap: 12px; }
+    .card-item { background: #fff; padding: 16px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #e5e6eb; }
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; z-index: 1000; }
+    .modal.open { display: flex; }
+    .modal-box { background: #fff; padding: 24px; border-radius: 10px; width: 420px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); }
+    .toast { display: none; background: #e8ffea; border: 1px solid #00b42a; color: #009a29; padding: 10px 16px; border-radius: 6px; margin-bottom: 12px; }
+    .toast.visible { display: block; }
+  </style>
+</head>
+<body>
+  <header aria-label="顶部导航栏">
+    <h2>订单管理中心</h2>
+    <form class="search-bar" aria-label="订单筛选表单" onsubmit="event.preventDefault(); applyFilter();">
+      <label for="kw-input">订单关键词</label>
+      <input id="kw-input" type="search" placeholder="输入商品名或订单号..." />
+      <label for="status-select">订单状态</label>
+      <select id="status-select">
+        <option value="ALL">全部状态</option>
+        <option value="PENDING">待发货</option>
+        <option value="SHIPPED">已发货</option>
+      </select>
+      <label>
+        <input id="urgent-check" type="checkbox" /> 仅看加急单
+      </label>
+      <button id="btn-search" type="submit">查询订单</button>
+    </form>
+  </header>
+
+  <div id="global-toast" role="status" class="toast"></div>
+
+  <!-- Custom framework-like div button & disabled button -->
+  <section style="margin-bottom: 16px; display: flex; gap: 12px; align-items: center;">
+    <div id="custom-sync-btn" role="button" tabindex="0" onclick="triggerSync()" style="padding: 8px 14px; background: #00b42a; color: #fff; border-radius: 6px; cursor: pointer;">
+      同步库存状态
+    </div>
+    <button id="btn-export-invoice" disabled>导出本月发票</button>
+    <span id="result-counter" data-bvm-track="true" role="status">当前展示 2 笔订单</span>
+  </section>
+
+  <!-- Order Cards (contains intentional ambiguity: two "取消订单" buttons inside different card items) -->
+  <main class="order-list" id="order-container">
+    <div class="card-item" data-item-name="MacBook Pro 16寸 (#ORD-101)">
+      <div>
+        <strong class="item-title">MacBook Pro 16寸 (#ORD-101)</strong>
+        <p style="margin: 4px 0 0; color: #646a73;">金额: ¥19,999 | 状态: 待发货</p>
+      </div>
+      <div style="display: flex; gap: 8px;">
+        <button class="secondary" onclick="viewDetail('ORD-101')">查看详情</button>
+        <button class="danger" onclick="openCancelModal('ORD-101', 'MacBook Pro 16寸')">取消订单</button>
+      </div>
+    </div>
+
+    <div class="card-item" data-item-name="AirPods Pro 2代 (#ORD-102)">
+      <div>
+        <strong class="item-title">AirPods Pro 2代 (#ORD-102)</strong>
+        <p style="margin: 4px 0 0; color: #646a73;">金额: ¥1,899 | 状态: 待发货</p>
+      </div>
+      <div style="display: flex; gap: 8px;">
+        <button class="secondary" onclick="viewDetail('ORD-102')">查看详情</button>
+        <button class="danger" onclick="openCancelModal('ORD-102', 'AirPods Pro 2代')">取消订单</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Confirmation Modal (Dynamically Appears on Cancel) -->
+  <div id="cancel-modal" class="modal" role="dialog" aria-modal="true" aria-label="确认取消弹窗">
+    <div class="modal-box">
+      <h3 class="modal-title" id="modal-heading">确认取消订单</h3>
+      <p id="modal-desc">您确定要取消该订单吗？</p>
+      <div style="margin: 12px 0;">
+        <label for="cancel-reason">取消原因</label>
+        <input id="cancel-reason" type="text" placeholder="请填写取消原因" style="width: 90%; margin-top: 6px;" />
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px;">
+        <button class="secondary" onclick="closeCancelModal()">返回保留</button>
+        <button class="danger" id="btn-confirm-cancel" onclick="confirmCancelOrder()">确认取消</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let pendingCancelOrderId = null;
+
+    function showToast(msg) {
+      const t = document.getElementById('global-toast');
+      t.innerText = msg;
+      t.classList.add('visible');
+    }
+
+    function applyFilter() {
+      const kw = document.getElementById('kw-input').value.trim();
+      const st = document.getElementById('status-select').value;
+      const urgent = document.getElementById('urgent-check').checked;
+      document.getElementById('result-counter').innerText =
+        `筛选结果: 关键词="${kw || '无'}", 状态=${st}, 加急=${urgent}`;
+      showToast(`已完成筛选: ${kw || '全部'}`);
+    }
+
+    function triggerSync() {
+      showToast('库存同步成功 (Synced v2.4)');
+      document.getElementById('btn-export-invoice').disabled = false;
+    }
+
+    function viewDetail(orderId) {
+      showToast(`已展开订单详情: ${orderId}`);
+    }
+
+    function openCancelModal(orderId, productName) {
+      pendingCancelOrderId = orderId;
+      const modal = document.getElementById('cancel-modal');
+      modal.setAttribute('data-modal-active', 'true');
+      modal.classList.add('open');
+      document.getElementById('modal-heading').innerText = `确认取消 ${orderId}`;
+      document.getElementById('modal-desc').innerText = `即将取消【${productName}】(${orderId})`;
+    }
+
+    function closeCancelModal() {
+      const modal = document.getElementById('cancel-modal');
+      modal.removeAttribute('data-modal-active');
+      modal.classList.remove('open');
+      pendingCancelOrderId = null;
+    }
+
+    function confirmCancelOrder() {
+      const reason = document.getElementById('cancel-reason').value.trim() || '未填写';
+      const ord = pendingCancelOrderId;
+      closeCancelModal();
+      const card = document.querySelector(`[data-item-name*="${ord}"]`);
+      if (card) card.remove();
+      showToast(`订单 ${ord} 已成功取消 (原因: ${reason})`);
+      document.getElementById('result-counter').innerText = '当前展示 1 笔订单';
+    }
+  </script>
+</body>
+</html>

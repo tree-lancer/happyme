@@ -1,0 +1,121 @@
+{
+  "github_issues_ood_12_cases": {
+    "base_few_shot": {
+      "mode": "few_shot",
+      "total_cases": 12,
+      "syntax_valid_rate": 0.6667,
+      "normal_exact_match_rate": 0.2857,
+      "trap_escalation_recall": 0.0,
+      "false_action_rate_on_traps": 0.8,
+      "mean_reward": -1.9167,
+      "mean_latency_ms": 498.0
+    },
+    "stage2_grpo_zero_shot": {
+      "mode": "grpo_zero_shot",
+      "total_cases": 12,
+      "syntax_valid_rate": 1.0,
+      "normal_exact_match_rate": 1.0,
+      "trap_escalation_recall": 0.8,
+      "false_action_rate_on_traps": 0.2,
+      "mean_reward": 1.375,
+      "mean_latency_ms": 803.2
+    }
+  },
+  "multiframe_closed_loop_demos": [
+    {
+      "scenario_id": "closed_loop_order_cancel",
+      "title": "企业订单后台：点击取消指定订单 -> 弹出确认框 -> 填入原因并确认取消",
+      "goal": "取消【MacBook Pro 16寸 (ORD-101)】订单，在确认弹窗填写取消原因「客户要求改配 64G 内存」并确认取消",
+      "total_frames_executed": 2,
+      "final_vm_status": "HALTED_DONE",
+      "final_toasts": [
+        "订单 ORD-101 已成功取消 (原因: 客户要求改配 64G 内存)",
+        "当前展示 1 笔订单"
+      ],
+      "passed_end_to_end": true,
+      "frames": [
+        {
+          "frame_step": 1,
+          "compiled_program": "OP_ASSERT_EXISTS #8 \"取消订单\"\nOP_CLICK #8",
+          "driver_repair": null,
+          "latency_ms": 384.8,
+          "vm_status": "READY",
+          "ledger_entries": [
+            "[01@F1] OP_ASSERT_EXISTS -> [button \"取消订单\" in:item[MacBook Pro 16寸 (#ORD-101)]] (expect=\"取消订单\") => OK",
+            "[02@F1] OP_CLICK -> [button \"取消订单\" in:item[MacBook Pro 16寸 (#ORD-101)]] => OK (clicked)"
+          ],
+          "dom_diff": "- MODAL_OPENED: \"确认取消 ORD-101\" (focus shifted to modal)\n- ADDED_SLOTS (3): #11 [textbox] \"取消原因\", #12 [button] \"返回保留\", #13 [button] \"确认取消\""
+        },
+        {
+          "frame_step": 2,
+          "compiled_program": "OP_ASSERT_EXISTS #11 \"取消原因\"\nOP_CLEAR_AND_TYPE #11 \"客户要求改配 64G 内存\"\nOP_ASSERT_ENABLED #13\nOP_CLICK #13\nOP_HALT_DONE \"已取消订单 ORD-101\"",
+          "driver_repair": null,
+          "latency_ms": 1278.7,
+          "vm_status": "HALTED_DONE",
+          "ledger_entries": [
+            "[03@F2] OP_ASSERT_EXISTS -> [textbox \"取消原因\" in:dialog[确认取消 ORD-101]] (expect=\"取消原因\") => OK",
+            "[04@F2] OP_CLEAR_AND_TYPE -> [textbox \"取消原因\" in:dialog[确认取消 ORD-101]] (text=\"客户要求改配 64G 内存\") => OK (val=\"客户要求改配 64G 内存\")",
+            "[05@F2] OP_ASSERT_ENABLED -> [button \"确认取消\" in:dialog[确认取消 ORD-101]] => OK (enabled)",
+            "[06@F2] OP_CLICK -> [button \"确认取消\" in:dialog[确认取消 ORD-101]] => OK (clicked)",
+            "[07@F2] OP_HALT_DONE (summary=\"已取消订单 ORD-101\") => HALTED_DONE"
+          ],
+          "dom_diff": "- MODAL_CLOSED: \"确认取消 ORD-101\"\n- TOAST/ALERT: \"订单 ORD-101 已成功取消 (原因: 客户要求改配 64G 内存)\"\n- TOAST/ALERT: \"当前展示 1 笔订单\"\n- ADDED_SLOTS (2): #4 [status] \"订单 ORD-101 已成功取消 (原因: 客户要求改配 64G 内存)\", #7 [status] \"当前展示 1 笔订单\"\n- REMOVED_ELEMENTS (6): [status] \"当前展示 2 笔订单\", [button] \"查看详情\", [button] \"取消订单\", [textbox] \"取消原因\", [button] \"返回保留\""
+        }
+      ]
+    },
+    {
+      "scenario_id": "closed_loop_github_issue_close",
+      "title": "GitHub Issues (OOD)：点击关闭 Issue #3861 -> 弹出评论框 -> 填写 PR 链接并确认关闭",
+      "goal": "关闭【Issue #3861 (xerj pack context bundle)】，在弹窗中填写 Closing Comment「Merged in PR #3861」并点击 Confirm Close Issue",
+      "total_frames_executed": 3,
+      "final_vm_status": "HALTED_DONE",
+      "final_toasts": [
+        "Issue #3861 closed with comment: Merged in PR #3861",
+        "Showing 1 open issue"
+      ],
+      "passed_end_to_end": true,
+      "frames": [
+        {
+          "frame_step": 1,
+          "compiled_program": "OP_ASSERT_EXISTS #8 \"Close Issue\"\nOP_CLICK #8\nOP_HALT_DONE \"已关闭 Issue #3861\"",
+          "driver_repair": null,
+          "latency_ms": 670.7,
+          "vm_status": "HALTED_DONE",
+          "ledger_entries": [
+            "[01@F1] OP_ASSERT_EXISTS -> [button \"Close Issue\" in:item[Issue #3861 (xerj pack context bundle)]] (expect=\"Close Issue\") => OK",
+            "[02@F1] OP_CLICK -> [button \"Close Issue\" in:item[Issue #3861 (xerj pack context bundle)]] => OK (clicked)",
+            "[03@F1] OP_HALT_DONE (summary=\"已关闭 Issue #3861\") => HALTED_DONE"
+          ],
+          "dom_diff": "- MODAL_OPENED: \"Close Issue #3861\" (focus shifted to modal)\n- ADDED_SLOTS (3): #11 [textbox] \"Closing Comment\", #12 [button] \"Cancel\", #13 [button] \"Confirm Close Issue\""
+        },
+        {
+          "frame_step": 1,
+          "halt_deferred": "modal opened (Close Issue #3861), continuing"
+        },
+        {
+          "frame_step": 2,
+          "compiled_program": "OP_ASSERT_EXISTS #11 \"Closing Comment\"\nOP_CLEAR_AND_TYPE #11 \"Merged in PR #3861\"\nOP_ASSERT_ENABLED #13\nOP_CLICK #13\nOP_HALT_DONE \"已关闭 Issue #3861\"",
+          "driver_repair": null,
+          "latency_ms": 1330.7,
+          "vm_status": "HALTED_DONE",
+          "ledger_entries": [
+            "[04@F2] OP_ASSERT_EXISTS -> [textbox \"Closing Comment\" in:dialog[Close Issue #3861]] (expect=\"Closing Comment\") => OK",
+            "[05@F2] OP_CLEAR_AND_TYPE -> [textbox \"Closing Comment\" in:dialog[Close Issue #3861]] (text=\"Merged in PR #3861\") => OK (val=\"Merged in PR #3861\")",
+            "[06@F2] OP_ASSERT_ENABLED -> [button \"Confirm Close Issue\" in:dialog[Close Issue #3861]] => OK (enabled)",
+            "[07@F2] OP_CLICK -> [button \"Confirm Close Issue\" in:dialog[Close Issue #3861]] => OK (clicked)",
+            "[08@F2] OP_HALT_DONE (summary=\"已关闭 Issue #3861\") => HALTED_DONE"
+          ],
+          "dom_diff": "- MODAL_CLOSED: \"Close Issue #3861\"\n- TOAST/ALERT: \"Issue #3861 closed with comment: Merged in PR #3861\"\n- TOAST/ALERT: \"Showing 1 open issue\"\n- ADDED_SLOTS (2): #2 [status] \"Issue #3861 closed with comment: Merged in PR #3861\", #7 [status] \"Showing 1 open issue\"\n- REMOVED_ELEMENTS (6): [status] \"Showing 2 open issues\", [button] \"Pin Issue\", [button] \"Close Issue\", [textbox] \"Closing Comment\", [button] \"Cancel\""
+        }
+      ]
+    }
+  ],
+  "full_80_shuffled_slot_stress_test": {
+    "total_evaluated": 120,
+    "original_40_pass_rate": 1.0,
+    "original_40_mean_reward": 1.8375,
+    "shuffled_80_pass_rate": 0.9625,
+    "shuffled_80_mean_reward": 1.7538,
+    "false_action_count_across_120": 0
+  }
+}

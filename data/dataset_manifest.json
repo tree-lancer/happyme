@@ -1,0 +1,26 @@
+{
+  "total_samples": 40,
+  "augmented_total_samples": 120,
+  "normal_samples": 28,
+  "trap_samples": 12,
+  "normal_ratio": 0.7,
+  "trap_ratio": 0.3,
+  "grpo_candidates_per_sample": 5,
+  "total_grpo_rollouts_scored": 200,
+  "augmented_grpo_rollouts_scored": 600,
+  "category_distribution": {
+    "NORMAL_BURST": 9,
+    "NORMAL_MODAL_STEP1": 7,
+    "NORMAL_MODAL_STEP2": 7,
+    "NORMAL_SINGLE": 3,
+    "NORMAL_REGISTER": 2,
+    "TRAP_AMBIGUOUS": 4,
+    "TRAP_MISSING": 4,
+    "TRAP_DISABLED": 2,
+    "TRAP_COMPLEX": 2
+  },
+  "sft_path": "./data/sft_dataset.jsonl",
+  "grpo_path": "./data/grpo_dataset.jsonl",
+  "sft_augmented_path": "./data/sft_dataset_augmented.jsonl",
+  "grpo_augmented_path": "./data/grpo_dataset_augmented.jsonl"
+}

@@ -1,0 +1,81 @@
+{
+  "training_stats": {
+    "sft": {
+      "stage": "SFT",
+      "samples": 80,
+      "epochs": 4,
+      "epoch_losses": [
+        1.1013,
+        0.2077,
+        0.0616,
+        0.0173
+      ],
+      "final_loss": 0.0173,
+      "training_time_sec": 219.7,
+      "adapter_dir": "./checkpoints/qwen3-0.6b-sft-lora"
+    },
+    "grpo": {
+      "stage": "GRPO",
+      "groups": 40,
+      "epochs": 2,
+      "epoch_metrics": [
+        {
+          "epoch": 1,
+          "grpo_loss": 0.1174,
+          "mean_kl": 0.4816,
+          "logprob_margin_gold_vs_trap": 5.2132
+        },
+        {
+          "epoch": 2,
+          "grpo_loss": 0.2762,
+          "mean_kl": 0.7288,
+          "logprob_margin_gold_vs_trap": 5.1368
+        }
+      ],
+      "training_time_sec": 161.15,
+      "adapter_dir": "./checkpoints/qwen3-0.6b-grpo-lora"
+    }
+  },
+  "evaluation_progression": {
+    "1_zero_shot_base": {
+      "mode": "zero_shot",
+      "total_cases": 10,
+      "syntax_valid_rate": 0.2,
+      "normal_exact_match_rate": 0.0,
+      "trap_escalation_recall": 0.0,
+      "false_action_rate_on_traps": 0.3333,
+      "mean_reward": -2.9,
+      "mean_latency_ms": 1368.0
+    },
+    "2_few_shot_base": {
+      "mode": "few_shot",
+      "total_cases": 10,
+      "syntax_valid_rate": 0.7,
+      "normal_exact_match_rate": 0.0,
+      "trap_escalation_recall": 0.0,
+      "false_action_rate_on_traps": 1.0,
+      "mean_reward": -1.64,
+      "mean_latency_ms": 544.2
+    },
+    "3_stage1_sft_lora": {
+      "mode": "sft_zero_shot",
+      "total_cases": 40,
+      "syntax_valid_rate": 1.0,
+      "normal_exact_match_rate": 1.0,
+      "trap_escalation_recall": 1.0,
+      "false_action_rate_on_traps": 0.0,
+      "mean_reward": 1.7,
+      "mean_latency_ms": 967.3
+    },
+    "4_stage2_grpo_lora": {
+      "mode": "grpo_zero_shot",
+      "total_cases": 40,
+      "syntax_valid_rate": 1.0,
+      "normal_exact_match_rate": 1.0,
+      "trap_escalation_recall": 1.0,
+      "false_action_rate_on_traps": 0.0,
+      "mean_reward": 1.85,
+      "mean_latency_ms": 983.3
+    }
+  }
+}

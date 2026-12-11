@@ -1,0 +1,22 @@
+# Python & Virtual Env
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Base Foundation Models (downloaded from HuggingFace `Qwen/Qwen3-0.6B`)
+models/
+
+# Intermediate backup checkpoints (final 19MB bf16 SFT & GRPO LoRA adapters ARE tracked!)
+checkpoints/backup_*/
+
+# Runtime daemon state & browser profiles
+product/daemon/daemon.log
+product/daemon/daemon.pid
+product/.browser-profile/
+
+# OS & Editor
+.DS_Store
+.idea/
+.vscode/

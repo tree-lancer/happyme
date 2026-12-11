@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "HappyMe — Browser Micro-VM Agent (Qwen3-0.6B)",
+  "version": "1.0.0",
+  "description": "In-browser System-1 Micro-VM Compiler & Executor powered by local Qwen3-0.6B + GRPO LoRA. Press Option+K (Alt+K) or open the Side Panel on any site.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "sidePanel",
+    "tabs"
+  ],
+  "host_permissions": [
+    "<all_urls>",
+    "http://127.0.0.1:17380/*",
+    "http://localhost:17380/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "action": {
+    "default_title": "Open HappyMe Micro-VM Cockpit"
+  },
+  "commands": {
+    "toggle-command-bar": {
+      "suggested_key": {
+        "default": "Alt+K",
+        "mac": "Alt+K"
+      },
+      "description": "Toggle HappyMe in-page Spotlight Command Bar"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*", "file://*/*"],
+      "js": ["content_vm.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

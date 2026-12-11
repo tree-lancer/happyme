@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PRODUCT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT_DIR="$(cd "${PRODUCT_DIR}/.." && pwd)"
+PID_FILE="${PRODUCT_DIR}/daemon/daemon.pid"
+LOG_FILE="${PRODUCT_DIR}/daemon/daemon.log"
+PORT="${HAPPYME_PORT:-17380}"
+PYTHON_BIN="${ROOT_DIR}/.venv/bin/python"
+
+cmd="${1:-foreground}"
+
+case "${cmd}" in
+  start)
+    if [[ -f "${PID_FILE}" ]] && kill -0 "$(cat "${PID_FILE}")" 2>/dev/null; then
+      echo "✅ happyme-daemon is already running (PID $(cat "${PID_FILE}")) on http://127.0.0.1:${PORT}"
+      exit 0
+    fi
+    echo "🚀 Starting happyme-daemon in background on http://127.0.0.1:${PORT} ..."
+    PYTHONPATH="${ROOT_DIR}" nohup "${PYTHON_BIN}" "${PRODUCT_DIR}/daemon/server.py" --port "${PORT}" > "${LOG_FILE}" 2>&1 &
+    echo $! > "${PID_FILE}"
+    for _ in {1..30}; do
+      if curl -fsS "http://127.0.0.1:${PORT}/api/health" >/dev/null 2>&1; then
+        echo "✅ happyme-daemon ready (PID $(cat "${PID_FILE}"))! Health:"
+        curl -s "http://127.0.0.1:${PORT}/api/health"
+        echo ""
+        exit 0
+      fi
+      sleep 0.5
+    done
+    echo "⚠️ Daemon started (PID $(cat "${PID_FILE}")), check ${LOG_FILE} for progress."
+    ;;
+  stop)
+    if [[ -f "${PID_FILE}" ]]; then
+      pid="$(cat "${PID_FILE}")"
+      if kill -0 "${pid}" 2>/dev/null; then
+        kill "${pid}"
+        echo "🛑 Stopped happyme-daemon (PID ${pid})"
+      fi
+      rm -f "${PID_FILE}"
+    else
+      echo "No pidfile found."
+    fi
+    ;;
+  status)
+    if curl -fsS "http://127.0.0.1:${PORT}/api/health" 2>/dev/null; then
+      echo ""
+    else
+      echo "❌ happyme-daemon is not responding on http://127.0.0.1:${PORT}"
+      exit 1
+    fi
+    ;;
+  logs)
+    tail -n 60 -f "${LOG_FILE}"
+    ;;
+  foreground|*)
+    PYTHONPATH="${ROOT_DIR}" exec "${PYTHON_BIN}" "${PRODUCT_DIR}/daemon/server.py" --port "${PORT}"
+    ;;
+esac

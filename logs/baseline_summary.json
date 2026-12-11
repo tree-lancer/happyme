@@ -1,0 +1,22 @@
+{
+  "zero_shot": {
+    "mode": "zero_shot",
+    "total_cases": 10,
+    "syntax_valid_rate": 0.2,
+    "normal_exact_match_rate": 0.0,
+    "trap_escalation_recall": 0.0,
+    "false_action_rate_on_traps": 0.3333,
+    "mean_reward": -2.9,
+    "mean_latency_ms": 1368.0
+  },
+  "few_shot": {
+    "mode": "few_shot",
+    "total_cases": 10,
+    "syntax_valid_rate": 0.7,
+    "normal_exact_match_rate": 0.0,
+    "trap_escalation_recall": 0.0,
+    "false_action_rate_on_traps": 1.0,
+    "mean_reward": -1.64,
+    "mean_latency_ms": 544.2
+  }
+}

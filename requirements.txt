@@ -1,0 +1,8 @@
+torch>=2.4.0
+transformers>=4.51.0
+peft>=0.14.0
+safetensors>=0.4.5
+accelerate>=1.0.0
+huggingface_hub>=0.26.0
+playwright>=1.49.0
+pytest>=8.0.0
