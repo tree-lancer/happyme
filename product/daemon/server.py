@@ -107,17 +107,15 @@ class TabVMSession:
         seg_goal = f"[1. GOAL]\n{self.goal}"
 
         ledger_lines: List[str] = []
-        if not self.ledger:
-            ledger_lines.append("Status: READY | Step: 0 | LastTrap: NONE")
-            ledger_lines.append("(No instructions executed yet)")
-        else:
-            ledger_lines.append(
-                f"Status: {self.status.value} | Step: {self.step_idx} | LastTrap: NONE"
-            )
-            for entry in self.ledger[-8:]:
+        if self.ledger:
+            ledger_lines.append("Executed Steps (semantic imprint):")
+            for entry in self.ledger[-10:]:
                 ledger_lines.append(entry.to_ledger_line())
+        else:
+            ledger_lines.append("Executed Steps: (none - initial state)")
+
         if self.registers:
-            reg_str = ", ".join(f"${k}={json.dumps(v, ensure_ascii=False)}" for k, v in self.registers.items())
+            reg_str = ", ".join(f'{k}="{v}"' for k, v in self.registers.items())
             ledger_lines.append(f"Registers: {{{reg_str}}}")
         else:
             ledger_lines.append("Registers: {}")

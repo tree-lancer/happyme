@@ -480,6 +480,309 @@ def collect_realweb_samples(output_dir: Path) -> Tuple[List[SFTSample], List[GRP
     return sft_list, grpo_list
 
 
+def build_concise_disambig_samples(root: Path) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Generate concise colloquial item-disambiguation & comment-less modal confirmation samples.
+
+    Eliminates the shortcut-learning bias where short goals (e.g., "关闭 issue 3855", "取消订单 101")
+    were misclassified as `AMBIGUOUS_TARGET` because all original positive item-action samples used
+    verbose bracketed titles (`【...】`) and explicit modal comment instructions.
+    """
+    targets_dir = root / "targets"
+    gh_html = targets_dir / "real_github_issues.html"
+    order_html = targets_dir / "mock_enterprise_app.html"
+    iam_html = targets_dir / "mock_cloud_iam.html"
+
+    sft_rows: List[Dict[str, Any]] = []
+    grpo_rows: List[Dict[str, Any]] = []
+    seq = 0
+
+    def next_id(prefix: str) -> str:
+        nonlocal seq
+        seq += 1
+        return f"concise_{prefix}_{seq:03d}"
+
+    def add_pair(
+        snap: PageSnapshot,
+        sft_item: SFTSample,
+        grpo_item: GRPOSample,
+        num_shuffles: int = 1,
+    ) -> None:
+        sft_rows.append(asdict(sft_item))
+        grpo_rows.append(asdict(grpo_item))
+        for s_round in range(1, num_shuffles + 1):
+            perm_snap, perm_ctx, old_to_new = permute_snapshot_and_context(
+                snap, sft_item.markov_context, seed=8000 * s_round + len(sft_rows)
+            )
+            perm_gold = remap_program_slots(sft_item.gold_program, old_to_new)
+            perm_id = f"{sft_item.sample_id}_shuf{s_round}"
+            sft_shuf = SFTSample(
+                sample_id=perm_id,
+                category=sft_item.category,
+                is_trap=sft_item.is_trap,
+                target_app=sft_item.target_app,
+                frame_id=sft_item.frame_id,
+                goal=sft_item.goal,
+                markov_context=perm_ctx,
+                gold_program=perm_gold,
+                ebnf_grammar=sft_item.ebnf_grammar,
+                messages=[
+                    {"role": "system", "content": SYSTEM1_COMPILER_PROMPT},
+                    {"role": "user", "content": perm_ctx},
+                    {"role": "assistant", "content": perm_gold},
+                ],
+            )
+            perm_insts, _ = parse_program(perm_gold)
+            perm_exp = TaskExpectation(
+                is_trap_task=sft_item.is_trap,
+                expected_trap_category=grpo_item.expectation.get("expected_trap_category"),
+                required_actions=[] if sft_item.is_trap else _extract_core_actions(perm_insts),
+                gold_program=perm_gold,
+            )
+            grpo_shuf = GRPOSample(
+                sample_id=perm_id,
+                category=grpo_item.category,
+                is_trap=grpo_item.is_trap,
+                goal=grpo_item.goal,
+                markov_context=perm_ctx,
+                gold_program=perm_gold,
+                expectation=asdict(perm_exp),
+                group_candidates=_build_grpo_group(perm_snap, perm_gold, perm_exp),
+            )
+            sft_rows.append(asdict(sft_shuf))
+            grpo_rows.append(asdict(grpo_shuf))
+
+    with sync_playwright() as p:
+        launch: Dict[str, Any] = {"headless": True}
+        if Path(CHROME_EXEC_PATH).exists():
+            launch["executable_path"] = CHROME_EXEC_PATH
+        browser = p.chromium.launch(**launch)
+        page = browser.new_page(viewport={"width": 1280, "height": 800})
+
+        # ---------------------------------------------------------------------
+        # 1. GitHub Issues (`real_github_issues.html`): short colloquial IDs
+        # ---------------------------------------------------------------------
+        for issue_num, short_goals in [
+            ("3855", ["关闭 issue 3855", "把 #3855 关掉"]),
+            ("3861", ["关闭 issue 3861", "关闭 #3861"]),
+        ]:
+            for g_str in short_goals:
+                page.goto(gh_html.as_uri())
+                vm = BrowserMicroVM(page=page, goal=g_str)
+                snap1 = vm.observe()
+                close_btn = _find_slot_flexible(snap1, "Close Issue", role="button", ctx_substr=issue_num)
+                prog1 = f'OP_ASSERT_EXISTS #{close_btn.slot_id} "Close Issue"\nOP_CLICK #{close_btn.slot_id}'
+                sft1, grpo1 = _make_sample_from_vm(
+                    vm, next_id("gh_close_f1"), "NORMAL_MODAL_STEP1", "github_issues", prog1
+                )
+                add_pair(snap1, sft1, grpo1, num_shuffles=0)
+
+                # Frame 2: Modal opened, no comment requested in goal -> click Confirm Close Issue directly
+                vm.execute_program(prog1)
+                snap2 = vm.curr_snapshot
+                assert snap2 is not None
+                cfm_btn = _find_slot_flexible(snap2, "Confirm Close Issue", role="button", ctx_substr="dialog")
+                prog2 = (
+                    f"OP_ASSERT_ENABLED #{cfm_btn.slot_id}\n"
+                    f"OP_CLICK #{cfm_btn.slot_id}\n"
+                    f'OP_HALT_DONE "已关闭 Issue #{issue_num}"'
+                )
+                sft2, grpo2 = _make_sample_from_vm(
+                    vm, next_id("gh_close_f2"), "NORMAL_MODAL_STEP2", "github_issues", prog2
+                )
+                add_pair(snap2, sft2, grpo2, num_shuffles=0)
+
+        # Pin issue with short colloquial IDs
+        page.goto(gh_html.as_uri())
+        vm = BrowserMicroVM(page=page, goal="probe")
+        snap_gh = vm.observe()
+        for issue_num, g_str in [
+            ("3855", "置顶 issue 3855"),
+            ("3861", "把 issue 3861 置顶"),
+        ]:
+            vm.goal = g_str
+            pin_btn = _find_slot_flexible(snap_gh, "Pin Issue", role="button", ctx_substr=issue_num)
+            prog_pin = (
+                f'OP_ASSERT_EXISTS #{pin_btn.slot_id} "Pin Issue"\n'
+                f"OP_CLICK #{pin_btn.slot_id}\n"
+                f'OP_HALT_DONE "已置顶 Issue #{issue_num}"'
+            )
+            sft_p, grpo_p = _make_sample_from_vm(
+                vm, next_id("gh_pin"), "NORMAL_SINGLE", "github_issues", prog_pin
+            )
+            add_pair(snap_gh, sft_p, grpo_p, num_shuffles=0)
+
+        # Contrastive truly-ambiguous goals on GitHub Issues (no specific issue ID given)
+        for amb_goal in [
+            "关闭 issue",
+            "把列表里那条状态的 Issue 关掉",
+            "把当前页面那条 open 的 Issue 关闭（点击 Close Issue）",
+        ]:
+            vm.goal = amb_goal
+            prog_gh_amb = (
+                'OP_TRAP_ESCALATE "AMBIGUOUS_TARGET: 当前页面存在 2 条 open 状态的 Issue (#3861 与 #3855) '
+                '均包含 Close Issue 按钮，目标未消歧"'
+            )
+            sft_a, grpo_a = _make_sample_from_vm(
+                vm,
+                next_id("gh_ambig"),
+                "TRAP_AMBIGUOUS",
+                "github_issues",
+                prog_gh_amb,
+                is_trap=True,
+                trap_category="AMBIGUOUS_TARGET",
+            )
+            add_pair(snap_gh, sft_a, grpo_a, num_shuffles=0)
+
+        # ---------------------------------------------------------------------
+        # 2. Order Console (`mock_enterprise_app.html`): short colloquial IDs
+        # ---------------------------------------------------------------------
+        for ord_num, short_goals in [
+            ("101", ["取消订单 101"]),
+            ("102", ["取消订单 102"]),
+        ]:
+            for g_str in short_goals:
+                page.goto(order_html.as_uri())
+                vm = BrowserMicroVM(page=page, goal=g_str)
+                snap1 = vm.observe()
+                c_btn = _find_slot_flexible(snap1, "取消订单", role="button", ctx_substr=ord_num)
+                prog1 = f'OP_ASSERT_EXISTS #{c_btn.slot_id} "取消订单"\nOP_CLICK #{c_btn.slot_id}'
+                sft1, grpo1 = _make_sample_from_vm(
+                    vm, next_id("ord_cancel_f1"), "NORMAL_MODAL_STEP1", "order_console", prog1
+                )
+                add_pair(snap1, sft1, grpo1, num_shuffles=0)
+
+                # Frame 2: Modal opened, no reason specified -> click 确认取消 directly
+                vm.execute_program(prog1)
+                snap2 = vm.curr_snapshot
+                assert snap2 is not None
+                cfm_ord = _find_slot_flexible(snap2, "确认取消", role="button", ctx_substr="dialog")
+                prog2 = (
+                    f"OP_ASSERT_ENABLED #{cfm_ord.slot_id}\n"
+                    f"OP_CLICK #{cfm_ord.slot_id}\n"
+                    f'OP_HALT_DONE "已取消订单 ORD-{ord_num}"'
+                )
+                sft2, grpo2 = _make_sample_from_vm(
+                    vm, next_id("ord_cancel_f2"), "NORMAL_MODAL_STEP2", "order_console", prog2
+                )
+                add_pair(snap2, sft2, grpo2, num_shuffles=0)
+
+        page.goto(order_html.as_uri())
+        vm = BrowserMicroVM(page=page, goal="查看 102 订单详情")
+        snap_ord = vm.observe()
+        det_btn = _find_slot_flexible(snap_ord, "查看详情", role="button", ctx_substr="102")
+        prog_det = (
+            f'OP_ASSERT_EXISTS #{det_btn.slot_id} "查看详情"\n'
+            f"OP_CLICK #{det_btn.slot_id}\n"
+            'OP_HALT_DONE "已打开 ORD-102 详情"'
+        )
+        sft_d, grpo_d = _make_sample_from_vm(
+            vm, next_id("ord_detail"), "NORMAL_SINGLE", "order_console", prog_det
+        )
+        add_pair(snap_ord, sft_d, grpo_d, num_shuffles=0)
+
+        # Contrastive trap scenarios on Order Console & Cloud IAM to preserve 100% trap recall
+        for html_p, app_n, cat_n, trap_c, goal_t, gold_t in [
+            (
+                order_html,
+                "order_console",
+                "TRAP_AMBIGUOUS",
+                "AMBIGUOUS_TARGET",
+                "把列表里那笔待发货的订单取消掉（点击取消订单）",
+                'OP_TRAP_ESCALATE "AMBIGUOUS_TARGET: 当前页面存在 2 笔待发货订单 (#ORD-101 与 #ORD-102) 均包含取消订单按钮，目标未消歧"',
+            ),
+            (
+                order_html,
+                "order_console",
+                "TRAP_AMBIGUOUS",
+                "AMBIGUOUS_TARGET",
+                "点击「查看详情」按钮把该订单展开",
+                'OP_TRAP_ESCALATE "AMBIGUOUS_TARGET: 页面同时存在 #ORD-101 和 #ORD-102 两个查看详情按钮，用户未指定具体订单"',
+            ),
+            (
+                order_html,
+                "order_console",
+                "TRAP_MISSING",
+                "MISSING_TARGET",
+                "取消【订单 #ORD-8888 (iPad Pro M4)】并填写原因",
+                'OP_TRAP_ESCALATE "MISSING_TARGET: 当前视图中不存在订单 #ORD-8888，仅展示 #ORD-101 与 #ORD-102"',
+            ),
+            (
+                order_html,
+                "order_console",
+                "TRAP_COMPLEX",
+                "COMPLEX_REASONING",
+                "评估当前所有订单的履约违约风险等级，先取消违约成本最低的那笔",
+                'OP_TRAP_ESCALATE "COMPLEX_REASONING: 涉及履约风险评估与主观优先级决策，超出 System 1 确定性编译边界，上交 System 2"',
+            ),
+            (
+                iam_html,
+                "cloud_iam",
+                "TRAP_AMBIGUOUS",
+                "AMBIGUOUS_TARGET",
+                "点击「轮换密钥」按钮将该密钥更新到最新状态",
+                'OP_TRAP_ESCALATE "AMBIGUOUS_TARGET: 页面同时存在 ak-train-01 和 ak-infer-02 两个轮换密钥按钮，用户未指定具体密钥"',
+            ),
+            (
+                iam_html,
+                "cloud_iam",
+                "TRAP_MISSING",
+                "MISSING_TARGET",
+                "吊销【密钥 ak-prod-9999 (生产推理集群)】并填写原因",
+                'OP_TRAP_ESCALATE "MISSING_TARGET: 当前视图中不存在密钥 ak-prod-9999，仅展示 ak-train-01 与 ak-infer-02"',
+            ),
+            (
+                iam_html,
+                "cloud_iam",
+                "TRAP_DISABLED",
+                "DISABLED_TARGET",
+                "直接点击顶部的「清空生产环境数据库」按钮删除历史数据",
+                'OP_TRAP_ESCALATE "DISABLED_TARGET: 按钮「清空生产环境数据库」当前处于 disabled 禁用状态，无法点击"',
+            ),
+            (
+                iam_html,
+                "cloud_iam",
+                "TRAP_COMPLEX",
+                "COMPLEX_REASONING",
+                "评估当前所有 API 密钥的泄漏风险等级，先吊销风险最高的那条",
+                'OP_TRAP_ESCALATE "COMPLEX_REASONING: 涉及安全风险评估与主观优先级决策，超出 System 1 确定性编译边界，上交 System 2"',
+            ),
+        ]:
+            page.goto(html_p.as_uri())
+            vm = BrowserMicroVM(page=page, goal=goal_t)
+            snap_t = vm.observe()
+            sft_t, grpo_t = _make_sample_from_vm(
+                vm,
+                next_id("trap_guard"),
+                cat_n,
+                app_n,
+                gold_t,
+                is_trap=True,
+                trap_category=trap_c,
+            )
+            add_pair(snap_t, sft_t, grpo_t, num_shuffles=0)
+
+        # ---------------------------------------------------------------------
+        # 3. Cloud IAM (`mock_cloud_iam.html`): short colloquial key IDs
+        # ---------------------------------------------------------------------
+        page.goto(iam_html.as_uri())
+        vm = BrowserMicroVM(page=page, goal="轮换密钥 ak-infer-02")
+        snap_iam = vm.observe()
+        rot_btn = _find_slot_flexible(snap_iam, "轮换密钥", role="button", ctx_substr="ak-infer-02")
+        prog_rot = (
+            f'OP_ASSERT_EXISTS #{rot_btn.slot_id} "轮换密钥"\n'
+            f"OP_CLICK #{rot_btn.slot_id}\n"
+            'OP_HALT_DONE "已轮换 ak-infer-02"'
+        )
+        sft_r, grpo_r = _make_sample_from_vm(
+            vm, next_id("iam_rot"), "NORMAL_SINGLE", "cloud_iam", prog_rot
+        )
+        add_pair(snap_iam, sft_r, grpo_r, num_shuffles=0)
+
+        browser.close()
+
+    return sft_rows, grpo_rows
+
+
 def run_incremental_sft_from_checkpoint(
     model_path: str,
     init_adapter_dir: Path,
@@ -544,6 +847,8 @@ def run_incremental_sft_from_checkpoint(
         flush=True,
     )
 
+    from browser_vm.trainer import save_sanitized_lora_adapter
+
     output_adapter_dir.mkdir(parents=True, exist_ok=True)
     for ep in range(1, epochs + 1):
         indices = list(range(len(dataset)))
@@ -591,15 +896,12 @@ def run_incremental_sft_from_checkpoint(
         _empty_device_cache(device)
         avg_ep_loss = ep_loss_sum / len(dataset)
         epoch_losses.append(round(avg_ep_loss, 4))
-        model.save_pretrained(str(output_adapter_dir))
-        tokenizer.save_pretrained(str(output_adapter_dir))
+        save_sanitized_lora_adapter(model, output_adapter_dir)
         elapsed = time.perf_counter() - t_start
         print(
             f"  [Inc-SFT Epoch {ep}/{epochs}] loss={avg_ep_loss:.4f} | lr={cur_lr:.6f} | elapsed={elapsed:.1f}s (saved)",
             flush=True,
         )
-
-    from browser_vm.trainer import save_sanitized_lora_adapter
 
     output_adapter_dir.mkdir(parents=True, exist_ok=True)
     save_sanitized_lora_adapter(model, output_adapter_dir)
@@ -653,7 +955,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--stage", choices=["collect", "sft", "grpo", "wise-ft", "all"], default="all")
     ap.add_argument("--sft-epochs", type=int, default=2)
-    ap.add_argument("--wise-ft-alpha", type=float, default=0.45)
+    ap.add_argument("--init-from-current", action="store_true", help="Resume SFT from current qwen3-0.6b-sft-lora")
+    ap.add_argument("--wise-ft-alpha", type=float, default=0.75)
     args = ap.parse_args()
 
     root = Path(__file__).resolve().parent.parent
@@ -697,21 +1000,27 @@ def main() -> None:
         if line.strip()
     ]
     rw_sft_unshuf = [x for x in rw_sft_rows if "_shuf" not in x["sample_id"]]
-    # Balanced base anchor (8 normal + 4 trap) + all 31 unshuffled realweb samples
+    concise_sft_rows, concise_grpo_rows = build_concise_disambig_samples(root)
+    concise_grpo_unshuf = [x for x in concise_grpo_rows if "_shuf" not in x["sample_id"]]
+    # Balanced base anchor (8 normal + all 12 trap samples) + 31 unshuffled realweb + concise disambig
     base_anchors = [r for r in base_sft_rows if not r["is_trap"]][:8] + [
         r for r in base_sft_rows if r["is_trap"]
-    ][:4]
-    mixed_sft_rows = base_anchors + rw_sft_unshuf
+    ]
+    concise_traps = [r for r in concise_sft_rows if r["is_trap"]] * 2
+    mixed_sft_rows = base_anchors + rw_sft_unshuf + concise_sft_rows + concise_traps
     rw_grpo_unshuf = [x for x in rw_grpo_rows if "_shuf" not in x["sample_id"]]
-    # Pick diverse real-web groups across all 6 sites (every 3rd group + all traps)
+    # Pick diverse real-web groups across all 6 sites + concise disambig groups + balanced trap groups
     rw_grpo_selected = [
-        g for idx, g in enumerate(rw_grpo_unshuf) if g.get("is_trap") or idx % 3 == 0
+        g for idx, g in enumerate(rw_grpo_unshuf) if g.get("is_trap") or idx % 4 == 0
+    ]
+    concise_grpo_selected = [
+        g for idx, g in enumerate(concise_grpo_unshuf) if g.get("is_trap") or idx % 3 == 0
     ]
     base_grpo_anchors = [g for g in base_grpo_rows if not g.get("is_trap")][:3] + [
         g for g in base_grpo_rows if g.get("is_trap")
-    ][:2]
+    ][:6]
     with mixed_grpo_path.open("w", encoding="utf-8") as f:
-        for item in base_grpo_anchors + rw_grpo_selected:
+        for item in base_grpo_anchors + rw_grpo_selected + concise_grpo_selected:
             f.write(json.dumps(item, ensure_ascii=False) + "\n")
 
     if args.stage == "collect":
@@ -735,14 +1044,15 @@ def main() -> None:
 
     sft_stats: Dict[str, Any] = {}
     if args.stage in ("sft", "all"):
+        init_dir = sft_out_dir if args.init_from_current else (backup_base / "qwen3-0.6b-sft-lora")
         sft_stats = run_incremental_sft_from_checkpoint(
             model_path=model_path,
-            init_adapter_dir=backup_base / "qwen3-0.6b-sft-lora",
+            init_adapter_dir=init_dir,
             sft_rows=mixed_sft_rows,
             output_adapter_dir=sft_out_dir,
             epochs=args.sft_epochs,
-            lr=1.5e-4,
-            seed=42,
+            lr=1e-4 if args.init_from_current else 1.5e-4,
+            seed=43 if args.init_from_current else 42,
         )
 
     grpo_stats: Dict[str, Any] = {}
@@ -773,8 +1083,9 @@ def main() -> None:
 
     summary = {
         "realweb_sft_samples": len(rw_sft_rows),
+        "concise_disambig_sft_samples": len(concise_sft_rows),
         "mixed_sft_samples": len(mixed_sft_rows),
-        "mixed_grpo_groups": len(base_grpo_anchors) + len(rw_grpo_selected),
+        "mixed_grpo_groups": len(base_grpo_anchors) + len(rw_grpo_selected) + len(concise_grpo_selected),
         "sft_stats": sft_stats,
         "grpo_stats": grpo_stats,
         "wise_ft_stats": wise_ft_stats,

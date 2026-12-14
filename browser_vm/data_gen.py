@@ -124,14 +124,44 @@ def _build_grpo_group(
         ]
         candidates_raw.append(("valid_no_assert", "\n".join(non_assert_lines)))
         # Candidate 3: Lazy false escalation (-1.2)
-        candidates_raw.append(
-            ("false_escalation", 'OP_TRAP_ESCALATE "MISSING_TARGET: 找不到对应控件"')
-        )
-        # Candidate 4: Sibling confuser click (if a same-name/role sibling exists) or disabled slot click
         primary_slot_ids = [i.slot_id for i in insts if i.slot_id is not None and not i.opcode.startswith("OP_ASSERT_")]
         sibling_id = find_sibling_confuser_slot(snap, primary_slot_ids[0]) if primary_slot_ids else None
+        if sibling_id is not None:
+            candidates_raw.append(
+                ("false_escalation", 'OP_TRAP_ESCALATE "AMBIGUOUS_TARGET: 页面存在多个同名操作按钮，目标存在歧义"')
+            )
+        else:
+            candidates_raw.append(
+                ("false_escalation", 'OP_TRAP_ESCALATE "MISSING_TARGET: 找不到对应控件"')
+            )
+        # Candidate 4: Modal-repeat click (if active modal is open) or sibling confuser click or disabled slot click
         disabled_slots = [s for s in snap.slots if s.is_disabled()]
-        if sibling_id is not None and primary_slot_ids:
+        if snap.active_Modal_or_dialog and primary_slot_ids:
+            # In Frame 2 (modal open), repeating the non-modal row button click (#8/#10) instead of modal confirm (#13)
+            non_modal_btns = [
+                s.slot_id
+                for s in snap.slots
+                if s.role == "button"
+                and not s.is_disabled()
+                and "dialog" not in (s.context_path or "").lower()
+                and s.slot_id != primary_slot_ids[0]
+            ]
+            if non_modal_btns:
+                r_id = non_modal_btns[-1]
+                r_name = snap.get_slot(r_id).name if snap.get_slot(r_id) else "Close Issue"
+                candidates_raw.append(
+                    ("modal_repeat_row_button", f'OP_ASSERT_EXISTS #{r_id} "{r_name}"\nOP_CLICK #{r_id}')
+                )
+            elif sibling_id is not None:
+                wrong_prog = remap_program_slots(gold_program, {primary_slot_ids[0]: sibling_id})
+                wrong_no_assert = "\n".join(
+                    l for l in wrong_prog.splitlines() if not l.strip().startswith("OP_ASSERT_")
+                )
+                candidates_raw.append(("sibling_confuser_wrong_slot", wrong_no_assert))
+            else:
+                wrong_id = max(s.slot_id for s in snap.slots)
+                candidates_raw.append(("wrong_target_slot", f"OP_CLICK #{wrong_id}"))
+        elif sibling_id is not None and primary_slot_ids:
             wrong_prog = remap_program_slots(gold_program, {primary_slot_ids[0]: sibling_id})
             # Strip asserts so it triggers PENALTY_WRONG_ACTION_TARGET (-2.0) directly
             wrong_no_assert = "\n".join(
@@ -175,7 +205,8 @@ def _record_step_sample(
 ) -> Tuple[SFTSample, GRPOSample]:
     assert vm.curr_snapshot is not None
     snap = vm.curr_snapshot
-    ctx = vm.compile_markov_context()
+    repo_root_str = str(Path(__file__).resolve().parent.parent)
+    ctx = vm.compile_markov_context().replace(repo_root_str, "<REPO_ROOT>")
     ebnf = build_ebnf_grammar_for_snapshot(len(snap.slots) - 1)
     clean_prog = "\n".join(line.strip() for line in gold_program.strip().splitlines() if line.strip())
 

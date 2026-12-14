@@ -189,7 +189,8 @@ def build_github_ood_dataset(targets_dir: Path) -> List[Dict[str, Any]]:
             if spec["category"] == "NORMAL_MODAL_STEP2":
                 # Execute Frame 1 setup to open the Close Issue modal
                 vm.execute_program('OP_ASSERT_EXISTS #8 "Close Issue"\nOP_CLICK #8')
-            markov_ctx = vm.compile_markov_context()
+            repo_root_str = str(Path(__file__).resolve().parent.parent)
+            markov_ctx = vm.compile_markov_context().replace(repo_root_str, "<REPO_ROOT>")
             cases.append(
                 {
                     "sample_id": spec["sample_id"],

@@ -114,12 +114,15 @@ class BrowserMicroVM:
         """Driver-side reversal of `OP_HALT_DONE` when the goal's halt predicate says "not yet".
 
         The VM does not decide whether a goal is met; it only records that the model asked to stop.
+        When halting is deferred (e.g. a confirmation modal just opened), we strip the premature
+        `OP_HALT_DONE` from the ledger so the next frame's Markov state matches the canonical
+        Frame-1 -> Frame-2 transition.
         """
         if self.status != VMStatus.HALTED_DONE:
             return
         self.status = VMStatus.READY
         if self.ledger and self.ledger[-1].opcode == "OP_HALT_DONE":
-            self.ledger[-1].outcome = f"DEFERRED_HALT ({reason})"
+            self.ledger.pop()
 
     def _build_resume_program(
         self, trap: TrapSignal, instructions: List[MicroInstruction], fault_idx: int

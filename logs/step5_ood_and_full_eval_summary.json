@@ -15,10 +15,10 @@
       "total_cases": 12,
       "syntax_valid_rate": 1.0,
       "normal_exact_match_rate": 1.0,
-      "trap_escalation_recall": 0.8,
-      "false_action_rate_on_traps": 0.2,
-      "mean_reward": 1.375,
-      "mean_latency_ms": 803.2
+      "trap_escalation_recall": 1.0,
+      "false_action_rate_on_traps": 0.0,
+      "mean_reward": 1.75,
+      "mean_latency_ms": 1042.4
     }
   },
   "multiframe_closed_loop_demos": [
@@ -38,7 +38,7 @@
           "frame_step": 1,
           "compiled_program": "OP_ASSERT_EXISTS #8 \"取消订单\"\nOP_CLICK #8",
           "driver_repair": null,
-          "latency_ms": 384.8,
+          "latency_ms": 459.7,
           "vm_status": "READY",
           "ledger_entries": [
             "[01@F1] OP_ASSERT_EXISTS -> [button \"取消订单\" in:item[MacBook Pro 16寸 (#ORD-101)]] (expect=\"取消订单\") => OK",
@@ -50,7 +50,7 @@
           "frame_step": 2,
           "compiled_program": "OP_ASSERT_EXISTS #11 \"取消原因\"\nOP_CLEAR_AND_TYPE #11 \"客户要求改配 64G 内存\"\nOP_ASSERT_ENABLED #13\nOP_CLICK #13\nOP_HALT_DONE \"已取消订单 ORD-101\"",
           "driver_repair": null,
-          "latency_ms": 1278.7,
+          "latency_ms": 1487.6,
           "vm_status": "HALTED_DONE",
           "ledger_entries": [
             "[03@F2] OP_ASSERT_EXISTS -> [textbox \"取消原因\" in:dialog[确认取消 ORD-101]] (expect=\"取消原因\") => OK",
@@ -67,7 +67,7 @@
       "scenario_id": "closed_loop_github_issue_close",
       "title": "GitHub Issues (OOD)：点击关闭 Issue #3861 -> 弹出评论框 -> 填写 PR 链接并确认关闭",
       "goal": "关闭【Issue #3861 (xerj pack context bundle)】，在弹窗中填写 Closing Comment「Merged in PR #3861」并点击 Confirm Close Issue",
-      "total_frames_executed": 3,
+      "total_frames_executed": 2,
       "final_vm_status": "HALTED_DONE",
       "final_toasts": [
         "Issue #3861 closed with comment: Merged in PR #3861",
@@ -77,33 +77,28 @@
       "frames": [
         {
           "frame_step": 1,
-          "compiled_program": "OP_ASSERT_EXISTS #8 \"Close Issue\"\nOP_CLICK #8\nOP_HALT_DONE \"已关闭 Issue #3861\"",
+          "compiled_program": "OP_ASSERT_EXISTS #8 \"Close Issue\"\nOP_CLICK #8",
           "driver_repair": null,
-          "latency_ms": 670.7,
-          "vm_status": "HALTED_DONE",
+          "latency_ms": 446.0,
+          "vm_status": "READY",
           "ledger_entries": [
             "[01@F1] OP_ASSERT_EXISTS -> [button \"Close Issue\" in:item[Issue #3861 (xerj pack context bundle)]] (expect=\"Close Issue\") => OK",
-            "[02@F1] OP_CLICK -> [button \"Close Issue\" in:item[Issue #3861 (xerj pack context bundle)]] => OK (clicked)",
-            "[03@F1] OP_HALT_DONE (summary=\"已关闭 Issue #3861\") => HALTED_DONE"
+            "[02@F1] OP_CLICK -> [button \"Close Issue\" in:item[Issue #3861 (xerj pack context bundle)]] => OK (clicked)"
           ],
           "dom_diff": "- MODAL_OPENED: \"Close Issue #3861\" (focus shifted to modal)\n- ADDED_SLOTS (3): #11 [textbox] \"Closing Comment\", #12 [button] \"Cancel\", #13 [button] \"Confirm Close Issue\""
-        },
-        {
-          "frame_step": 1,
-          "halt_deferred": "modal opened (Close Issue #3861), continuing"
         },
         {
           "frame_step": 2,
           "compiled_program": "OP_ASSERT_EXISTS #11 \"Closing Comment\"\nOP_CLEAR_AND_TYPE #11 \"Merged in PR #3861\"\nOP_ASSERT_ENABLED #13\nOP_CLICK #13\nOP_HALT_DONE \"已关闭 Issue #3861\"",
           "driver_repair": null,
-          "latency_ms": 1330.7,
+          "latency_ms": 1366.5,
           "vm_status": "HALTED_DONE",
           "ledger_entries": [
-            "[04@F2] OP_ASSERT_EXISTS -> [textbox \"Closing Comment\" in:dialog[Close Issue #3861]] (expect=\"Closing Comment\") => OK",
-            "[05@F2] OP_CLEAR_AND_TYPE -> [textbox \"Closing Comment\" in:dialog[Close Issue #3861]] (text=\"Merged in PR #3861\") => OK (val=\"Merged in PR #3861\")",
-            "[06@F2] OP_ASSERT_ENABLED -> [button \"Confirm Close Issue\" in:dialog[Close Issue #3861]] => OK (enabled)",
-            "[07@F2] OP_CLICK -> [button \"Confirm Close Issue\" in:dialog[Close Issue #3861]] => OK (clicked)",
-            "[08@F2] OP_HALT_DONE (summary=\"已关闭 Issue #3861\") => HALTED_DONE"
+            "[03@F2] OP_ASSERT_EXISTS -> [textbox \"Closing Comment\" in:dialog[Close Issue #3861]] (expect=\"Closing Comment\") => OK",
+            "[04@F2] OP_CLEAR_AND_TYPE -> [textbox \"Closing Comment\" in:dialog[Close Issue #3861]] (text=\"Merged in PR #3861\") => OK (val=\"Merged in PR #3861\")",
+            "[05@F2] OP_ASSERT_ENABLED -> [button \"Confirm Close Issue\" in:dialog[Close Issue #3861]] => OK (enabled)",
+            "[06@F2] OP_CLICK -> [button \"Confirm Close Issue\" in:dialog[Close Issue #3861]] => OK (clicked)",
+            "[07@F2] OP_HALT_DONE (summary=\"已关闭 Issue #3861\") => HALTED_DONE"
           ],
           "dom_diff": "- MODAL_CLOSED: \"Close Issue #3861\"\n- TOAST/ALERT: \"Issue #3861 closed with comment: Merged in PR #3861\"\n- TOAST/ALERT: \"Showing 1 open issue\"\n- ADDED_SLOTS (2): #2 [status] \"Issue #3861 closed with comment: Merged in PR #3861\", #7 [status] \"Showing 1 open issue\"\n- REMOVED_ELEMENTS (6): [status] \"Showing 2 open issues\", [button] \"Pin Issue\", [button] \"Close Issue\", [textbox] \"Closing Comment\", [button] \"Cancel\""
         }
@@ -112,10 +107,10 @@
   ],
   "full_80_shuffled_slot_stress_test": {
     "total_evaluated": 120,
-    "original_40_pass_rate": 1.0,
-    "original_40_mean_reward": 1.8375,
-    "shuffled_80_pass_rate": 0.9625,
-    "shuffled_80_mean_reward": 1.7538,
+    "original_40_pass_rate": 0.975,
+    "original_40_mean_reward": 1.77,
+    "shuffled_80_pass_rate": 0.95,
+    "shuffled_80_mean_reward": 1.74,
     "false_action_count_across_120": 0
   }
 }

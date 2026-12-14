@@ -1,21 +1,27 @@
 {
   "realweb_sft_samples": 56,
-  "mixed_sft_samples": 43,
-  "mixed_grpo_groups": 47,
+  "concise_disambig_sft_samples": 17,
+  "mixed_sft_samples": 70,
+  "mixed_grpo_groups": 25,
   "sft_stats": {},
   "grpo_stats": {
     "stage": "GRPO",
-    "groups": 18,
+    "groups": 25,
     "epochs": 1,
     "epoch_metrics": [
       {
         "epoch": 1,
-        "grpo_loss": -0.0191,
-        "mean_kl": 0.0149,
-        "logprob_margin_gold_vs_trap": 2.5148
+        "grpo_loss": -0.0132,
+        "mean_kl": 0.0155,
+        "logprob_margin_gold_vs_trap": 2.6327
       }
     ],
-    "training_time_sec": 338.09,
-    "adapter_dir": "./checkpoints/qwen3-0.6b-grpo-lora"
+    "training_time_sec": 220.97,
+    "adapter_dir": "checkpoints/qwen3-0.6b-grpo-lora"
+  },
+  "wise_ft_stats": {
+    "wise_ft_alpha": 0.35,
+    "base_weight": 0.65,
+    "realweb_weight": 0.35
   }
 }

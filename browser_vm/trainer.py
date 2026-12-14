@@ -310,7 +310,8 @@ def run_stage2_grpo(
                 }
                 selected_cands = [all_cands[0], wrong_cat_cand, all_cands[2]]
             else:
-                selected_cands = [all_cands[0], all_cands[1], all_cands[3]]
+                # [0] Gold with assert (+2.0), [1] False escalation (-1.2), [2] Sibling/modal-repeat wrong click (-2.0)
+                selected_cands = [all_cands[0], all_cands[2], all_cands[3]]
             rewards_t = torch.tensor([float(c["reward"]) for c in selected_cands], dtype=torch.float32)
             r_mean = rewards_t.mean()
             r_std = rewards_t.std(unbiased=False) + 1e-5
@@ -367,7 +368,7 @@ def run_stage2_grpo(
         ep_kl_sum = 0.0
         ep_margin_sum = 0.0
 
-        for idx in indices:
+        for step_g, idx in enumerate(indices, 1):
             grp = prepared_groups[idx]
             cands = grp["candidates"]
             optimizer.zero_grad()
@@ -401,12 +402,11 @@ def run_stage2_grpo(
                         tok_adv = torch.full_like(tok_lp, -1.0)
                 else:
                     if c_idx == 0:
-                        tok_adv = torch.full_like(tok_lp, 0.25)
+                        tok_adv = torch.full_like(tok_lp, 0.35)
                     elif c_idx == 1:
-                        tok_adv = torch.zeros_like(tok_lp)
+                        tok_adv = torch.full_like(tok_lp, -0.30)
                     else:
-                        tok_adv = torch.zeros_like(tok_lp)
-                        tok_adv[2:] = -0.25
+                        tok_adv = torch.full_like(tok_lp, -0.35)
 
                 surr1 = ratio * tok_adv
                 surr2 = clipped_ratio * tok_adv
